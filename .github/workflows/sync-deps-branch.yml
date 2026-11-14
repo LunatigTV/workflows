@@ -1,0 +1,41 @@
+name: Sync main to deps
+
+on:
+  workflow_call:
+    inputs:
+      source-branch:
+        description: "Primary branch to sync from"
+        required: false
+        type: string
+        default: "main"
+      target-branch:
+        description: "Integration branch for Dependabot"
+        required: false
+        type: string
+        default: "deps"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge ${{ inputs.source-branch }} into ${{ inputs.target-branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Create target branch from source if it doesn't exist yet
+          if ! git show-ref --verify --quiet refs/remotes/origin/${{ inputs.target-branch }}; then
+            git checkout -b ${{ inputs.target-branch }} origin/${{ inputs.source-branch }}
+          else
+            git checkout ${{ inputs.target-branch }}
+            git merge origin/${{ inputs.source-branch }} --no-edit
+          fi
+
+          git push origin ${{ inputs.target-branch }}
