@@ -1,30 +1,35 @@
-name: Verify Version Bump
+name: Reusable Gradle Version Check
 
 on:
-  pull_request:
-    branches:
-      - main
-    types: [opened, synchronize, reopened]
+  workflow_call:
+    inputs:
+      file-path:
+        description: "Path to the Gradle properties file"
+        required: false
+        type: string
+        default: "gradle.properties"
 
 jobs:
   check-version:
     name: Check Gradle Version Updated
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository with full history
+      - name: Checkout caller repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Compare version against main
+      - name: Compare version against base branch
         env:
-          FILE_PATH: "gradle.properties"
+          FILE_PATH: ${{ inputs.file-path }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # Extract the version value from the base branch (main)
-          BASE_VERSION=$(git show "origin/${BASE_REF}:${FILE_PATH}" 2>/dev/null | grep -E '^\s*version\s*=' | head -n 1 | cut -d'=' -f2 | tr -d '[:space:]"'\''')
+          if [ -z "$BASE_REF" ]; then
+            echo "::error::This reusable workflow must be triggered by a pull_request event."
+            exit 1
+          fi
 
-          # Extract the version value from the current PR branch
+          BASE_VERSION=$(git show "origin/${BASE_REF}:${FILE_PATH}" 2>/dev/null | grep -E '^\s*version\s*=' | head -n 1 | cut -d'=' -f2 | tr -d '[:space:]"'\''')
           PR_VERSION=$(grep -E '^\s*version\s*=' "${FILE_PATH}" | head -n 1 | cut -d'=' -f2 | tr -d '[:space:]"'\''')
 
           echo "Base version (${BASE_REF}): ${BASE_VERSION}"
