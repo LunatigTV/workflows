@@ -1,0 +1,43 @@
+name: Verify Version Bump
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+jobs:
+  check-version:
+    name: Check Gradle Version Updated
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare version against main
+        env:
+          FILE_PATH: "gradle.properties"
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Extract the version value from the base branch (main)
+          BASE_VERSION=$(git show "origin/${BASE_REF}:${FILE_PATH}" 2>/dev/null | grep -E '^\s*version\s*=' | head -n 1 | cut -d'=' -f2 | tr -d '[:space:]"'\''')
+
+          # Extract the version value from the current PR branch
+          PR_VERSION=$(grep -E '^\s*version\s*=' "${FILE_PATH}" | head -n 1 | cut -d'=' -f2 | tr -d '[:space:]"'\''')
+
+          echo "Base version (${BASE_REF}): ${BASE_VERSION}"
+          echo "PR version: ${PR_VERSION}"
+
+          if [ -z "$PR_VERSION" ]; then
+            echo "::error::Could not find a 'version' property in ${FILE_PATH}."
+            exit 1
+          fi
+
+          if [ "$BASE_VERSION" == "$PR_VERSION" ]; then
+            echo "::error::Version in ${FILE_PATH} (${PR_VERSION}) has not been updated compared to ${BASE_REF}."
+            exit 1
+          fi
+
+          echo "Version successfully updated from ${BASE_VERSION} to ${PR_VERSION}."
