@@ -1,0 +1,48 @@
+name: Check Container Build
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        required: true
+        type: string
+    secrets:
+      DEPLOYMENT_REPO_PAT:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout Main Repo
+        uses: actions/checkout@v4
+
+      - name: Checkout Localization YAML from K8s Repo
+        uses: actions/checkout@v4
+        with:
+          repository: 'LunatigTV/k8s-deployments'
+          path: '_k8s_tmp'
+          sparse-checkout: |
+            apps/${{ inputs.project_name }}/i18n/de_DE.yml
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          token: ${{ secrets.DEPLOYMENT_REPO_PAT || github.token }}
+
+      - name: Stage Localization File for Docker Build
+        run: |
+          mkdir -p .k8s-i18n
+          cp "_k8s_tmp/apps/${{ inputs.project_name }}/i18n/de_DE.yml" .k8s-i18n/de_DE.yml
+          rm -rf _k8s_tmp
+
+      - name: Build Docker Image (Dry Run, No Push)
+        run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          IMAGE_NAME="ghcr.io/lunatigtv/${{ inputs.project_name }}"
+
+          docker build . --file Dockerfile \
+            --build-arg APP_VERSION="0.0.0-pr.${SHA_SHORT}" \
+            --build-arg GIT_SHA="${SHA_SHORT}" \
+            --tag "${IMAGE_NAME}:pr-check"
