@@ -34,6 +34,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Checkout Localization YAML from K8s Repo
+        uses: actions/checkout@v4
+        with:
+          repository: 'LunatigTV/k8s-deployments'
+          path: 'k8s-deployments'
+          token: ${{ secrets.DEPLOYMENT_REPO_PAT }}
+
       - name: Compute Version Tag
         id: version
         run: |
