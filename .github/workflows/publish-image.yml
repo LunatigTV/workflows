@@ -1,0 +1,82 @@
+name: Publish Container Image
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        required: true
+        type: string
+      push_latest:
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      image_tag:
+        description: "Computed version/SHA tag without leading v"
+        value: ${{ jobs.build.outputs.image_tag }}
+      app_version:
+        description: "Resolved application version without leading v"
+        value: ${{ jobs.build.outputs.app_version }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      image_tag: ${{ steps.version.outputs.image_tag }}
+      app_version: ${{ steps.version.outputs.app_version }}
+    steps:
+      - name: Checkout Main Repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute Version Tag
+        id: version
+        run: |
+          SHA_SHORT=$(git rev-parse --short=7 HEAD)
+          EXACT_TAG=$(git tag --points-at HEAD --sort=-v:refname | head -n1)
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+
+          EXACT_TAG="${EXACT_TAG#v}"
+          LAST_TAG="${LAST_TAG#v}"
+
+          if [ -n "$EXACT_TAG" ]; then
+            APP_VERSION="${EXACT_TAG}"
+          elif [ -n "$LAST_TAG" ]; then
+            APP_VERSION="${LAST_TAG}-${SHA_SHORT}"
+          else
+            APP_VERSION="${SHA_SHORT}"
+          fi
+
+          IMAGE_TAG="${APP_VERSION//\//-}"
+
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Docker image
+        run: |
+          IMAGE_NAME="ghcr.io/lunatigtv/${{ inputs.project_name }}"
+          IMAGE_TAG="${{ steps.version.outputs.image_tag }}"
+
+          docker build . --file Dockerfile \
+            --build-arg APP_VERSION="${{ steps.version.outputs.app_version }}" \
+            --build-arg GIT_SHA="${GITHUB_SHA::7}" \
+            --tag "${IMAGE_NAME}:${IMAGE_TAG}"
+
+          docker push "${IMAGE_NAME}:${IMAGE_TAG}"
+
+          if [ "${{ inputs.push_latest }}" = "true" ]; then
+            docker tag "${IMAGE_NAME}:${IMAGE_TAG}" "${IMAGE_NAME}:latest"
+            docker push "${IMAGE_NAME}:latest"
+          fi
