@@ -10,6 +10,9 @@ on:
         required: false
         type: boolean
         default: true
+    secrets:
+      DEPLOYMENT_REPO_PAT:
+        required: true
     outputs:
       image_tag:
         description: "Computed version/SHA tag without leading v"
