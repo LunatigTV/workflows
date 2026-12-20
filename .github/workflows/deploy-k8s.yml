@@ -1,0 +1,48 @@
+name: Deploy to Kubernetes Manifest Repo
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+    secrets:
+      DEPLOYMENT_REPO_PAT:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout K8s Repo
+        uses: actions/checkout@v4
+        with:
+          repository: 'LunatigTV/k8s-deployments'
+          path: 'k8s-deployments'
+          token: ${{ secrets.DEPLOYMENT_REPO_PAT }}
+
+      - name: Update Deployment Manifest and Push Changes
+        run: |
+          IMAGE_NAME="ghcr.io/lunatigtv/${{ inputs.project_name }}"
+          IMAGE_TAG="${{ inputs.image_tag }}"
+          DEPLOYMENT_FILE="k8s-deployments/apps/${{ inputs.project_name }}/deployment.yaml"
+
+          sed -i -E "s|image: ${IMAGE_NAME}:[^[:space:]]+|image: ${IMAGE_NAME}:${IMAGE_TAG}|g" "$DEPLOYMENT_FILE"
+
+          cd k8s-deployments
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add "apps/${{ inputs.project_name }}/deployment.yaml"
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "ci(auto-deploy): update ${{ inputs.project_name }} image to ${IMAGE_TAG}"
+            git push https://x-access-token:${{ secrets.DEPLOYMENT_REPO_PAT }}@github.com/LunatigTV/k8s-deployments.git HEAD:main
+          fi
