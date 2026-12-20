@@ -37,12 +37,23 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Checkout Localization YAML from K8s Repo
+      - name: Checkout Localization Files from K8s Repo
         uses: actions/checkout@v4
         with:
           repository: 'LunatigTV/k8s-deployments'
-          path: 'k8s-deployments'
+          path: '_k8s_tmp'
+          sparse-checkout: |
+            apps/${{ inputs.project_name }}/i18n/
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
           token: ${{ secrets.DEPLOYMENT_REPO_PAT }}
+
+      - name: Stage All Localization Files Into Build Context
+        run: |
+          rm -rf .k8s-i18n
+          mkdir -p ".k8s-i18n/apps/${{ inputs.project_name }}"
+          cp -r "_k8s_tmp/apps/${{ inputs.project_name }}/i18n" ".k8s-i18n/apps/${{ inputs.project_name }}/i18n"
+          rm -rf _k8s_tmp
 
       - name: Compute Version Tag
         id: version
@@ -82,6 +93,7 @@ jobs:
           docker build . --file Dockerfile \
             --build-arg APP_VERSION="${{ steps.version.outputs.app_version }}" \
             --build-arg GIT_SHA="${GITHUB_SHA::7}" \
+            --build-arg PROJECT_NAME="${{ inputs.project_name }}" \
             --tag "${IMAGE_NAME}:${IMAGE_TAG}"
 
           docker push "${IMAGE_NAME}:${IMAGE_TAG}"
