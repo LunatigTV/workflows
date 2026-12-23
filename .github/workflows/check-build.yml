@@ -37,12 +37,23 @@ jobs:
           cp "_k8s_tmp/apps/${{ inputs.project_name }}/i18n/de_DE.yml" .k8s-i18n/de_DE.yml
           rm -rf _k8s_tmp
 
-      - name: Build Docker Image (Dry Run, No Push)
-        run: |
-          SHA_SHORT="${GITHUB_SHA::7}"
-          IMAGE_NAME="ghcr.io/lunatigtv/${{ inputs.project_name }}"
+      - name: Compute Short SHA
+        id: meta
+        run: echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-          docker build . --file Dockerfile \
-            --build-arg APP_VERSION="0.0.0-pr.${SHA_SHORT}" \
-            --build-arg GIT_SHA="${SHA_SHORT}" \
-            --tag "${IMAGE_NAME}:pr-check"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker Image (Dry Run, No Push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: false
+          tags: ghcr.io/lunatigtv/${{ inputs.project_name }}:pr-check
+          build-args: |
+            APP_VERSION=0.0.0-pr.${{ steps.meta.outputs.sha_short }}
+            GIT_SHA=${{ steps.meta.outputs.sha_short }}
+          cache-from: type=gha,scope=${{ inputs.project_name }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.project_name }}

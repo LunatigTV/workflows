@@ -26,6 +26,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 
@@ -41,7 +44,7 @@ jobs:
           echo "Detected version: $VERSION"
 
       - name: Build project
-        run: ./gradlew clean build --stacktrace
+        run: ./gradlew clean build --build-cache --stacktrace
 
       - name: Create Git tag and push
         run: |
