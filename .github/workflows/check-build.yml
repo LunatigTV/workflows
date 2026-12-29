@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout Main Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout Localization YAML from K8s Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: 'LunatigTV/k8s-deployments'
           path: '_k8s_tmp'
