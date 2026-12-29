@@ -121,7 +121,7 @@ jobs:
   publish:
     needs: prepare
     if: needs.prepare.outputs.needs_build == 'true'
-    uses: LunatigTV/workflows/.github/workflows/publish-image.yml@$main
+    uses: LunatigTV/workflows/.github/workflows/publish-image.yml@main
     with:
       project_name: ${{ inputs.project_name }}
       push_latest: true
