@@ -30,7 +30,7 @@ jobs:
           path: k8s-deployments
           token: ${{ secrets.DEPLOYMENT_REPO_PAT }}
       
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
